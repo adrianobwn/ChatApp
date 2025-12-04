@@ -24,6 +24,8 @@ export default function ChatScreen() {
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState<MessageType[]>([]);
   const [replyingTo, setReplyingTo] = useState<MessageType | null>(null);
+  const [isSending, setIsSending] = useState(false);
+  const [lastMessageTime, setLastMessageTime] = useState(0);
 
   const handleLogout = async () => {
       try {
@@ -52,25 +54,70 @@ export default function ChatScreen() {
   }, []);
 
   const sendMessage = async () => {
-    if (!message.trim()) return;
+    const trimmedMessage = message.trim();
     
-    const messageData: any = { 
-      text: message, 
-      user: name, 
-      createdAt: serverTimestamp(),
-    };
-    
-    if (replyingTo) {
-      messageData.replyTo = {
-        id: replyingTo.id,
-        text: replyingTo.text,
-        user: replyingTo.user
-      };
+    // Validasi pesan kosong
+    if (!trimmedMessage) {
+      Alert.alert("Pesan Kosong", "Mohon ketik pesan terlebih dahulu.");
+      return;
     }
     
-    await addDoc(messagesCollection, messageData);
-    setMessage("");
-    setReplyingTo(null);
+    // Validasi panjang minimum
+    if (trimmedMessage.length < 1) {
+      Alert.alert("Pesan Terlalu Pendek", "Pesan minimal 1 karakter.");
+      return;
+    }
+    
+    // Validasi panjang maksimum (sudah ada maxLength di input, tapi double check)
+    if (trimmedMessage.length > 500) {
+      Alert.alert("Pesan Terlalu Panjang", "Pesan maksimal 500 karakter.");
+      return;
+    }
+    
+    // Rate limiting: maksimal 1 pesan per 2 detik
+    const now = Date.now();
+    if (now - lastMessageTime < 2000) {
+      Alert.alert("Terlalu Cepat", "Mohon tunggu 2 detik sebelum mengirim pesan lagi.");
+      return;
+    }
+    
+    // Cegah spam saat mengirim
+    if (isSending) {
+      return;
+    }
+    
+    setIsSending(true);
+    
+    try {
+      // Sanitasi text: hilangkan karakter berbahaya
+      const sanitizedText = trimmedMessage
+        .replace(/<script[^>]*>.*?<\/script>/gi, '') // Remove script tags
+        .replace(/<[^>]+>/g, '') // Remove HTML tags
+        .slice(0, 500); // Extra safety trim
+      
+      const messageData: any = { 
+        text: sanitizedText, 
+        user: name, 
+        createdAt: serverTimestamp(),
+      };
+      
+      if (replyingTo) {
+        messageData.replyTo = {
+          id: replyingTo.id,
+          text: replyingTo.text.slice(0, 200), // Limit reply text
+          user: replyingTo.user
+        };
+      }
+      
+      await addDoc(messagesCollection, messageData);
+      setMessage("");
+      setReplyingTo(null);
+      setLastMessageTime(now);
+    } catch (error: any) {
+      Alert.alert("Error Mengirim Pesan", error.message);
+    } finally {
+      setIsSending(false);
+    }
   };
 
   const renderItem = ({ item }: { item: MessageType }) => {
@@ -135,7 +182,7 @@ export default function ChatScreen() {
           multiline
           numberOfLines={1}
         />
-        <Button title="Kirim" onPress={sendMessage} disabled={!message.trim()} />
+        <Button title={isSending ? "Mengirim..." : "Kirim"} onPress={sendMessage} disabled={!message.trim() || isSending} />
       </View>
       
       <Text style={styles.charCount}>{message.length}/500</Text>

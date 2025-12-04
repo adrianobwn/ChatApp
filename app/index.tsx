@@ -27,9 +27,40 @@ export default function LoginScreen() {
   }, []);
 
   const handleAuth = async () => {
+    // Validasi field kosong
     if (!email || !password || (isRegistering && !name)) {
       Alert.alert("Error", "Semua field harus diisi.");
       return;
+    }
+    
+    // Validasi format email
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      Alert.alert("Email Tidak Valid", "Mohon masukkan email yang valid.");
+      return;
+    }
+    
+    // Validasi panjang password
+    if (password.length < 6) {
+      Alert.alert("Password Terlalu Pendek", "Password minimal 6 karakter.");
+      return;
+    }
+    
+    // Validasi nama (jika registrasi)
+    if (isRegistering) {
+      if (name.length < 2) {
+        Alert.alert("Nama Terlalu Pendek", "Nama minimal 2 karakter.");
+        return;
+      }
+      if (name.length > 30) {
+        Alert.alert("Nama Terlalu Panjang", "Nama maksimal 30 karakter.");
+        return;
+      }
+      // Cek karakter berbahaya di nama
+      if (/<|>|script|javascript/i.test(name)) {
+        Alert.alert("Nama Tidak Valid", "Nama mengandung karakter yang tidak diizinkan.");
+        return;
+      }
     }
 
     try {
